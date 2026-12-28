@@ -111,7 +111,10 @@ func _init() -> void:
 				var is_mod_loaded_successfully := _ModLoaderFile.mount_zip_as_pack(mod_path)
 
 				if not is_mod_loaded_successfully:
-					ModLoaderLog.error("Failed to load mod zip from path \"%s\" into the virtual filesystem." % mod_path, LOG_NAME)
+					var mount_error := "Failed to load mod zip from path \"%s\" into the virtual filesystem." % mod_path
+					mod.is_loadable = false
+					mod.load_errors.append(mount_error)
+					ModLoaderLog.error(mount_error, LOG_NAME)
 					continue
 
 				# Notifies developer of an issue with Godot, where using `load_resource_pack`
@@ -214,6 +217,8 @@ func _init() -> void:
 
 
 func _ready():
+	# Install the persistent in-game menu after autoload initialization.
+	call_deferred("_install_mod_manager")
 	# Hooks must be generated after all autoloads are available.
 	# Variables initialized with an autoload property cause errors otherwise.
 	if _ModLoaderHooks.any_mod_hooked:
@@ -258,3 +263,12 @@ func _init_mod(mod: ModData) -> void:
 
 	ModLoaderLog.debug("Adding mod main instance to ModLoader -> %s" % mod_main_instance, LOG_NAME)
 	add_child(mod_main_instance, true)
+
+
+# The manager is owned by this autoload so it survives scene changes.
+func _install_mod_manager() -> void:
+	var scene := load("res://addons/mod_loader/ui/mod_manager.tscn") as PackedScene
+	if scene == null:
+		push_warning("Mod Loader: could not load the mod manager UI.")
+		return
+	add_child(scene.instantiate())
